@@ -6,4 +6,4 @@ Static site for greatlakesadas.com, hosted on GitHub Pages.
 - `privacy/`, `terms/`, `sms-terms/` — legal pages
 - `assets/` — styles, logo and images
 
-Forms open a pre-filled email to info@greatlakesadas.com.
+Requests, quotes, invoice lookup and the portal button come from adasOne Website Connect (`https://app.adasone.io/w.js`, Great Lakes site key in `index.html`). If that script cannot load, the forms fall back to a pre-filled email to info@greatlakesadas.com.
