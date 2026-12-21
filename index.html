@@ -132,7 +132,7 @@
           <div class="stat"><svg class="i"><use href="#wrench"/></svg><b>$42,500</b><small>Equipment you skip</small></div>
         </div>
         <div class="fine"><svg class="i"><use href="#shield"/></svg>Every calibration comes with OEM-cited documentation, for every repair file. Estimates only; actual results depend on vehicle mix and repairs.</div>
-        <button class="btn btn-primary btn-sm" data-open="shop">Get a calibration quote</button>
+        <button class="btn btn-primary btn-sm" data-open="shop">Submit a repair order</button>
       </div>
     </div>
   </div>
@@ -193,7 +193,7 @@
   </div>
 </footer>
 
-<div class="modal" id="modal" aria-hidden="true">
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-hidden="true">
   <div class="modal-box">
     <button class="x" aria-label="Close" data-close>&times;</button>
     <form id="req-form">
@@ -210,7 +210,7 @@
       <button class="btn btn-primary" type="submit" style="width:100%">Send request</button>
     </form>
     <div id="m-live"><h3 id="m-live-title" style="margin-bottom:14px"></h3><adasone-request kind="shop" id="aw-shop" class="aw" hidden></adasone-request><adasone-request kind="owner" id="aw-owner" class="aw" hidden></adasone-request></div>
-    <div class="done" id="m-done"><h3>Almost done</h3><p class="s" style="margin-top:8px">Your email app should have opened with the request ready to send. If it didn't, email <a href="mailto:info@greatlakesadas.com" style="color:var(--gt)">info@greatlakesadas.com</a> or call 248-270-7204.</p><button class="btn btn-outline btn-sm" data-close>Close</button></div>
+    <div class="done" id="m-done"><h3 id="m-done-title">Almost done</h3><p class="s" style="margin-top:8px">Your email app should have opened with the request ready to send. If it didn't, email <a href="mailto:info@greatlakesadas.com" style="color:var(--gt)">info@greatlakesadas.com</a> or call 248-270-7204.</p><button class="btn btn-outline btn-sm" data-close>Close</button></div>
   </div>
 </div>
 
@@ -235,26 +235,54 @@ let awTries=0;const awTimer=setInterval(()=>{const pay=$('aw-pay'),portal=$('aw-
   if(portal.shadowRoot)portal.hidden=false;
   if((pay.shadowRoot&&portal.shadowRoot)||++awTries>40)clearInterval(awTimer)},250);
 
-const modal=$('modal');let mode='shop';
-function openM(m){mode=m;const shop=m==='shop';
+const modal=$('modal');let mode='shop',opener;
+const closeButton=modal.querySelector('[data-close]');
+function openM(m,trigger){opener=trigger;mode=m;const shop=m==='shop';
   $('m-title').textContent=shop?'Submit a repair order':'Request a quote';
   $('m-sub').textContent=shop?"Send us the RO and vehicle details and we'll scope the required calibrations.":"Tell us about your vehicle and we'll follow up with a quote.";
   document.querySelectorAll('.shop-only').forEach(e=>e.style.display=shop?'':'none');
   const live=$(shop?'aw-shop':'aw-owner'), useLive=!!(live&&live.shadowRoot);
   $('aw-shop').hidden=!(useLive&&shop);$('aw-owner').hidden=!(useLive&&!shop);
   $('m-live').style.display=useLive?'':'none';$('m-live-title').textContent=$('m-title').textContent;
-  $('req-form').style.display=useLive?'none':'';$('m-done').style.display='none';modal.classList.add('open');document.getElementById('nav').classList.remove('open')}
-document.querySelectorAll('[data-open]').forEach(b=>b.addEventListener('click',()=>openM(b.dataset.open)));
-document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>modal.classList.remove('open')));
-modal.addEventListener('click',e=>{if(e.target===modal)modal.classList.remove('open')});
-document.addEventListener('keydown',e=>{if(e.key==='Escape')modal.classList.remove('open')});
+  $('req-form').style.display=useLive?'none':'';$('m-done').style.display='none';
+  modal.setAttribute('aria-labelledby',useLive?'m-live-title':'m-title');
+  modal.setAttribute('aria-hidden','false');
+  modal.classList.add('open');$('nav').classList.remove('open');
+  const root=useLive?live.shadowRoot:$('req-form');
+  const field=[...root.querySelectorAll('input:enabled')].find(el=>el.tabIndex>=0&&el.getClientRects().length);
+  (field||closeButton).focus();
+}
+function closeM(){
+  modal.classList.remove('open');
+  opener?.focus();
+  modal.setAttribute('aria-hidden','true');
+}
+document.querySelectorAll('[data-open]').forEach(b=>b.addEventListener('click',()=>openM(b.dataset.open,b)));
+modal.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',closeM));
+modal.addEventListener('click',e=>{if(e.target===modal)closeM()});
+document.addEventListener('keydown',e=>{
+  if(!modal.classList.contains('open'))return;
+  if(e.key==='Escape'){closeM();return}
+  if(e.key!=='Tab')return;
+  // The close button comes first. Recheck the last control as the form changes.
+  const root=modal.querySelector('adasone-request:not([hidden])')?.shadowRoot||modal;
+  const controls=root.querySelectorAll('input,select,textarea,button,a[href],[tabindex]');
+  const last=[...controls].reverse().find(el=>el.tabIndex>=0&&!el.matches(':disabled')&&el.getClientRects().length)||closeButton;
+  const active=e.composedPath()[0];
+  if(!modal.contains(document.activeElement)||active===(e.shiftKey?closeButton:last)){
+    e.preventDefault();
+    (e.shiftKey?last:closeButton).focus();
+  }
+});
 function mail(subject,lines){location.href='mailto:info@greatlakesadas.com?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(lines.filter(Boolean).join('\n'))}
 $('req-form').addEventListener('submit',e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));
   const shop=mode==='shop';
   mail((shop?'Repair order':'Quote request')+' — '+f.vehicle,[
     'Name: '+f.name,'Phone: '+f.phone,f.email&&'Email: '+f.email,shop&&f.company&&'Company: '+f.company,shop&&f.ro&&'RO #: '+f.ro,
     'Vehicle: '+f.vehicle,f.vin&&'VIN: '+f.vin,f.location&&'Location: '+f.location,'',f.details||'']);
-  $('req-form').style.display='none';$('m-done').style.display='block'});
+  $('req-form').style.display='none';$('m-done').style.display='block';
+  modal.setAttribute('aria-labelledby','m-done-title');
+  $('m-done').querySelector('[data-close]').focus()});
 $('pay-lookup').addEventListener('submit',e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));
   mail('Invoice payment — #'+f.inv,['Please send me a secure payment link for invoice #'+f.inv+'.','Contact / VIN: '+f.who])});
 $('pay-code').addEventListener('submit',e=>{e.preventDefault();const c=new FormData(e.target).get('code').trim();
